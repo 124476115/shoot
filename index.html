@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>猎鸭 · 第一视角射击</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="stage">
+    <canvas id="scene"></canvas>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden">
+      <div id="hud-top-left">
+        <span class="chip" id="hud-level">1/6</span>
+      </div>
+      <div id="hud-top-right">
+        <span class="chip score"><i>得分</i><b id="hud-score">0</b></span>
+        <span class="chip combo" id="hud-combo"></span>
+        <span class="chip"><i>纪录</i><b id="hud-best">0</b></span>
+      </div>
+      <div id="hud-bottom">
+        <span class="chip"><i>弹量</i><b id="hud-ammo">0</b></span>
+        <span class="chip"><i>命中目标</i><b id="hud-targets">0/0</b></span>
+        <span class="chip"><i>时间</i><b id="hud-timer">0</b><small>s</small></span>
+      </div>
+    </div>
+
+    <!-- 主菜单 -->
+    <div id="menu" class="overlay">
+      <div class="panel">
+        <h1>🦆 猎 鸭</h1>
+        <p class="sub">第一视角 · 真实弹道物理 · 六大自然关卡</p>
+        <div class="menu-stats">
+          <span>历史最高 <b id="menu-best">0</b></span>
+          <span>6 关 · 每关目标递增</span>
+        </div>
+        <button id="btn-start" class="btn primary">开始狩猎</button>
+        <div class="hint-line">
+          🖱 移动 = 瞄准 ｜ 左键 = 射击 ｜ 右键 / Shift = 放大瞄准镜<br/>
+          子弹有重力下坠与空气阻力，请为飞鸟预留<b>提前量</b>并<b>抬高</b>枪口。
+        </div>
+      </div>
+    </div>
+
+    <!-- 关卡开场 -->
+    <div id="intro" class="overlay hidden">
+      <div class="panel intro-panel">
+        <h2 id="intro-title"></h2>
+        <p id="intro-hint"></p>
+      </div>
+    </div>
+
+    <!-- 结果（过关 / 失败） -->
+    <div id="result" class="overlay hidden">
+      <div class="panel">
+        <h2 id="result-title"></h2>
+        <p id="result-stats"></p>
+        <div class="row">
+          <button id="btn-next" class="btn primary"></button>
+          <button class="btn ghost btn-menu">返回菜单</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 全部通关 -->
+    <div id="final" class="overlay hidden">
+      <div class="panel">
+        <h2>🏆 全 部 通 关！</h2>
+        <p id="final-score"></p>
+        <p id="final-best"></p>
+        <div class="row">
+          <button id="btn-play-again" class="btn primary">再玩一次</button>
+          <button class="btn ghost btn-menu">返回菜单</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

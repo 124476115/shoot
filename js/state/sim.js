@@ -1,0 +1,173 @@
+// 游戏核心模拟：世界状态、生成器、即时命中判定、计分接线、关卡推进。
+// 纯逻辑（无 DOM），在 Node 中可完整单测。渲染层读取 world 进行绘制。
+
+import { getLevel, BIRD_TYPES } from '../core/levels.js';
+import { createScore, recordShot as addShot, recordHit as addHit } from '../core/scoring.js';
+import { createRng } from '../core/rng.js';
+import { makePath, createBird } from '../physics/bird.js';
+import { projectPoint } from '../core/camera.js';
+
+export const SIM_DT = 1 / 240; // 固定物理步长
+
+export function createWorld({ levelIndex = 0, rng }) {
+  const r = rng || createRng(1);
+  const world = {
+    levelIndex,
+    level: getLevel(levelIndex),
+    rng: r,
+    time: 0,
+    birds: [],
+    score: createScore(),
+    events: [],
+    state: 'playing',
+    _spawnAcc: 0,
+    worldSeed: 1,
+  };
+
+  world.ammoLeft = () => world.level.ammo - world.score.shots;
+  world.recordShot = () => { addShot(world.score); };
+  world.recordHit = ({ base, distance }) => {
+    const pts = addHit(world.score, { base, distance });
+    world.events.push({ type: 'hit', distance, points: pts });
+    return pts;
+  };
+
+  // 测试/关卡布局钩子：放置一只静态或匀速飞行的鸟
+  world.placeBird = ({ type = BIRD_TYPES.duck, x, y, z, vx = 0, vy = 0, vz = 0 }) => {
+    const path = makePath({
+      origin: { x, y, z },
+      dir: { x: vx, y: vy, z: vz },
+      speed: Math.hypot(vx, vy, vz),
+      bobAmp: 0,
+      bobFreq: 0,
+      phase: 0,
+    });
+    const bird = createBird({ type, path, wind: { x: 0, y: 0, z: 0 } });
+    bird.position = { x, y, z };
+    bird.velocity = { x: vx, y: vy, z: vz };
+    world.birds.push(bird);
+    return bird;
+  };
+
+  return world;
+}
+
+// 开火：登记一次射击（弹药 -1、shot 事件）。
+// 命中判定为即时命中（hitscan）：由 pickBirdAtScreen 在屏幕空间选定目标、applyHit 落实击落。
+// 无重力下坠、无空气阻力、无需提前量——子弹视为按下即抵达。
+export function fireShot(world) {
+  if (world.score.shots >= world.level.ammo) return false;
+  world.recordShot();
+  world.events.push({ type: 'shot' });
+  return true;
+}
+
+// 屏幕空间命中拣选：把鸟投影到屏幕，按"绘制半径"判定准星是否落在鸟上。
+// 与 render/bird.js 的尺寸公式一致，故"看到在哪、就能打中哪"，
+// 避免物理半径远小于绘制尺寸导致的脱靶。返回屏幕距离最近的命中鸟（或 null）。
+export function pickBirdAtScreen(camera, birds, sx, sy) {
+  let best = null;
+  let bestD = Infinity;
+  for (const b of birds) {
+    if (!b.alive) continue;
+    const P = projectPoint(camera, b.position.x, b.position.y, b.position.z);
+    if (!P.visible || P.depth < 1) continue;
+    let px = b.type.radius * b.type.scale * 4.0 * P.scale;
+    const minPx = 14 * camera.zoom;
+    if (px < minPx) px = minPx;
+    const d = Math.hypot(P.x - sx, P.y - sy);
+    if (d <= px && d < bestD) { bestD = d; best = b; }
+  }
+  return best;
+}
+
+// 应用命中：击落指定鸟并计分。
+export function applyHit(world, bird) {
+  if (!bird || !bird.alive) return 0;
+  bird.alive = false;
+  const dist = Math.hypot(bird.position.x, bird.position.y, bird.position.z);
+  const pts = world.recordHit({ base: bird.type.baseScore, distance: dist });
+  world.events.push({ type: 'kill', bird });
+  return pts;
+}
+
+// 权重随机选鸟种
+function pickType(weights, rng) {
+  const r = rng();
+  let acc = 0;
+  for (const [k, w] of Object.entries(weights)) {
+    acc += w;
+    if (r < acc) return k;
+  }
+  return Object.keys(weights)[0];
+}
+
+// 从远处生成一只鸟，飞向玩家视野
+function spawnBird(world) {
+  const L = world.level;
+  const typeName = pickType(L.typeWeights, world.rng);
+  const T = BIRD_TYPES[typeName];
+  const x0 = (world.rng() * 2 - 1) * 70;
+  const y0 = 7 + world.rng() * 22;
+  const z0 = -(120 + world.rng() * 80);
+  // 方向：朝玩家（+Z）飞来，带横向分量并略微收敛向屏幕中央
+  const dx = (world.rng() * 2 - 1) * 0.5 - x0 * 0.0012;
+  const l = Math.hypot(dx, 1);
+  const dir = { x: dx / l, y: 0, z: 1 / l };
+  const speedMul = 0.9 + world.rng() * 0.25;
+  const curve = (world.rng() * 2 - 1) * 15;
+  const path = makePath({
+    origin: { x: x0, y: y0, z: z0 },
+    dir,
+    speed: L.birdSpeed * speedMul,
+    bobAmp: T.bobAmp * (0.7 + world.rng() * 0.6),
+    bobFreq: T.bobFreq * (0.8 + world.rng() * 0.4),
+    phase: world.rng() * Math.PI * 2,
+    curve,
+  });
+  const bird = createBird({ type: T, path, wind: L.wind });
+  bird.age = 0;
+  world.birds.push(bird);
+  return bird;
+}
+
+// 推进一帧：生成、鸟运动、清理（命中已在 fireShot 即时判定）
+export function stepWorld(world, dt) {
+  world.time += dt;
+
+  // 1) 按间隔生成鸟
+  world._spawnAcc += dt;
+  while (world._spawnAcc >= world.level.spawnInterval) {
+    world._spawnAcc -= world.level.spawnInterval;
+    if (world.birds.length < 60) spawnBird(world);
+  }
+
+  // 2) 鸟运动
+  for (const b of world.birds) {
+    if (!b.alive) continue;
+    b.age += dt;
+    b.update(dt, b.age);
+  }
+
+  // 3) 清理失效对象（鸟飞过身后/被击落；命中已在 fireShot 即时判定）
+  world.birds = world.birds.filter((b) => b.alive && b.position.z < 0);
+
+  // 4) 状态判定
+  if (isLevelCleared(world)) world.state = 'cleared';
+  else if (world.ammoLeft() <= 0) world.state = 'failed';
+}
+
+export function isLevelCleared(world) {
+  return world.score.hits >= world.level.targetHits;
+}
+
+export function nextLevel(world) {
+  world.levelIndex = Math.min(world.levelIndex + 1, 5);
+  world.level = getLevel(world.levelIndex);
+  world.time = 0;
+  world.birds = [];
+  world.events = [];
+  world.score = createScore();
+  world._spawnAcc = 0;
+  world.state = 'playing';
+}

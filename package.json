@@ -1,0 +1,15 @@
+{
+  "name": "duck-hunt-perspective",
+  "version": "1.0.0",
+  "description": "第一视角狩猎射击网页游戏：即时命中 + 多关卡 + 分层背景，纯 Canvas2D 零依赖。",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "serve": "node tools/serve.js"
+  },
+  "license": "MIT",
+  "private": true,
+  "devDependencies": {
+    "@napi-rs/canvas": "^1.0.5"
+  }
+}

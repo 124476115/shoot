@@ -6,17 +6,42 @@ export const BIRD_TYPES = {
     radius: 0.45,
     maxSpeed: 24,
     baseScore: 100,
-    bobAmp: 2.2,       // 飞行的正弦起伏幅度
-    bobFreq: 1.1,
-    scale: 1.0,        // 绘制缩放（鸭子大，麻雀小）
+    bobAmp: 0.5,
+    bobFreq: 0.4,
+    scale: 1.0,
   },
   sparrow: {
     radius: 0.28,
     maxSpeed: 38,
     baseScore: 150,
-    bobAmp: 1.5,
-    bobFreq: 2.6,
+    bobAmp: 0.35,
+    bobFreq: 0.6,
     scale: 0.6,
+  },
+  eagle: {
+    radius: 0.6,
+    maxSpeed: 20,
+    baseScore: 300,
+    bobAmp: 0.3,
+    bobFreq: 0.3,
+    scale: 1.4,
+  },
+  goose: {
+    radius: 0.4,
+    maxSpeed: 28,
+    baseScore: 120,
+    bobAmp: 0.4,
+    bobFreq: 0.5,
+    scale: 0.85,
+  },
+  bomb: {
+    radius: 0.35,
+    maxSpeed: 15,
+    baseScore: -200,   // 击中扣分
+    bobAmp: 0.2,
+    bobFreq: 0.2,
+    scale: 0.7,
+    isBomb: true,
   },
 };
 
@@ -30,7 +55,7 @@ export const LEVELS = [
     targetHits: 10,
     wind: { x: 0, z: 0 },
     fog: 0.15,
-    typeWeights: { duck: 1, sparrow: 0 },
+    typeWeights: { duck: 1, sparrow: 0, eagle: 0, goose: 0, bomb: 0 },
     background: {
       id: 'meadow',
       skyTop: '#3a6ea8',
@@ -118,7 +143,7 @@ export const LEVELS = [
     targetHits: 20,
     wind: { x: 2.2, z: 3.2 },
     fog: 0.34,
-    typeWeights: { duck: 0.4, sparrow: 0.6 },
+    typeWeights: { duck: 0.3, sparrow: 0.4, goose: 0.1, eagle: 0.1, bomb: 0.1 },
     background: {
       id: 'night',
       skyTop: '#040a18',

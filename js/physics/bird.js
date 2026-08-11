@@ -19,8 +19,8 @@ export function makePath({ origin, dir, speed, bobAmp, bobFreq, phase, curve = 0
     curve,
     pointAt(t) {
       const along = speed * t;
-      const alongNorm = speed * t;
-      const arc = curve * Math.sin(Math.PI * Math.min(1, alongNorm / 60));
+      const s = Math.min(1, along / 60);
+      const arc = curve * Math.sin(Math.PI * s);
       return {
         x: origin.x + d.x * along + normal.x * arc,
         y: origin.y + d.y * along + bobAmp * Math.sin(2 * Math.PI * bobFreq * t + phase),
@@ -29,8 +29,10 @@ export function makePath({ origin, dir, speed, bobAmp, bobFreq, phase, curve = 0
     },
     velocityAt(t) {
       const yb = bobAmp * 2 * Math.PI * bobFreq * Math.cos(2 * Math.PI * bobFreq * t + phase);
-      const alongNorm = speed * t;
-      const arcDot = curve * Math.PI * speed * Math.cos(Math.PI * Math.min(1, alongNorm / 60)) / 60;
+      const along = speed * t;
+      const s = Math.min(1, along / 60);
+      // 弧线导数：当 s >= 1（弧线结束）时为 0，避免漂移
+      const arcDot = s < 1 ? curve * Math.PI * speed * Math.cos(Math.PI * s) / 60 : 0;
       return {
         x: d.x * speed + normal.x * arcDot,
         y: d.y * speed + yb,
@@ -55,14 +57,16 @@ export function createBird({ type, path, wind }) {
     alive: true,
     age: 0,
     update(dt, t) {
-      // 速度 = 路径速度（含扑翼起伏）+ 风
+      // 位置直接取路径函数（消除 Euler 积分漂移）+ 风的线性漂移
+      const pp = this.path.pointAt(t);
+      this.position.x = pp.x + this.wind.x * t;
+      this.position.y = pp.y + (this.wind.y || 0) * t;
+      this.position.z = pp.z + this.wind.z * t;
+      // 速度用于渲染朝向
       const pv = this.path.velocityAt(t);
       this.velocity.x = pv.x + this.wind.x;
       this.velocity.y = pv.y + (this.wind.y || 0);
       this.velocity.z = pv.z + this.wind.z;
-      this.position.x += this.velocity.x * dt;
-      this.position.y += this.velocity.y * dt;
-      this.position.z += this.velocity.z * dt;
     },
   };
   return bird;

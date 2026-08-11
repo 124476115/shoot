@@ -15,6 +15,7 @@ import { createSfx } from '../audio/sfx.js';
 
 const FOV = (60 * Math.PI) / 180;
 const BEST_KEY = 'duckhunt.best';
+const PROGRESS_KEY = 'duckhunt.progress';
 // 兼容 '#id' 与 'id' 两种写法
 const $ = (id) => document.getElementById(String(id).replace(/^#/, ''));
 
@@ -71,12 +72,14 @@ export function createGame({ canvas, ctx }) {
     const stats = `得分 ${s.score} ｜ 命中率 ${Math.round(s.accuracy * 100)}% ｜ 最大连击 x${s.maxCombo} ｜ 平均命中距离 ${Math.round(s.avgDistance)}m`;
     if (isFinal) {
       state = 'final';
+      clearProgress();
       $('#final-score').textContent = `最终得分 ${s.score}`;
       $('#final-best').textContent = `历史最高 ${best}`;
       showOverlay('final', true);
       autoT = 4.0;
       autoAction = () => toMenu();
     } else {
+      saveProgress();
       $('#result-title').textContent = '🎯 过关！';
       $('#result-title').style.color = '#7dffa8';
       $('#result-stats').textContent = stats;
@@ -109,6 +112,45 @@ export function createGame({ canvas, ctx }) {
     }
   }
 
+  function saveProgress() {
+    try {
+      localStorage.setItem(PROGRESS_KEY, JSON.stringify({ levelIndex, best }));
+    } catch {}
+  }
+  function loadProgress() {
+    try {
+      const raw = localStorage.getItem(PROGRESS_KEY);
+      if (!raw) return null;
+      const p = JSON.parse(raw);
+      if (typeof p.levelIndex !== 'number' || p.levelIndex < 1) return null;
+      if (p.levelIndex >= LEVELS.length) return null;
+      return p;
+    } catch { return null; }
+  }
+  function clearProgress() {
+    try { localStorage.removeItem(PROGRESS_KEY); } catch {}
+  }
+  function refreshContinueBtn() {
+    const p = loadProgress();
+    const btn = $('btn-continue');
+    if (!btn) return;
+    if (p) {
+      btn.style.display = '';
+      btn.textContent = `继续游戏（第 ${p.levelIndex + 1} 关）`;
+    } else {
+      btn.style.display = 'none';
+    }
+  }
+  function continueGame() {
+    const p = loadProgress();
+    if (!p) return;
+    sfx.unlock();
+    sfx.click();
+    best = p.best || best;
+    $('#menu-best').textContent = best;
+    beginLevel(p.levelIndex);
+  }
+
   // ---------- 对外接口 ----------
   function start() {
     sfx.unlock();
@@ -134,6 +176,7 @@ export function createGame({ canvas, ctx }) {
     hideOverlay('result');
     hideOverlay('final');
     hideOverlay('intro');
+    refreshContinueBtn();
   }
   function setCrosshair(x, y) {
     cross.x = Math.max(0, Math.min(w(), x));
@@ -176,9 +219,17 @@ export function createGame({ canvas, ctx }) {
         spawnPopup(effects, cross.x, cross.y - 30, label, mult >= 3 ? '#ffd75e' : '#ffffff');
       } else if (e.type === 'kill') {
         const bird = e.bird;
-        spawnFeathers(effects, bird.position, bird.type === 'duck' ? '#b98a5a' : '#8a8378');
+        const featherColor = bird.typeName === 'eagle' ? '#8a7a5a'
+          : bird.typeName === 'goose' ? '#9a9a9a'
+          : bird.typeName === 'sparrow' ? '#8a8378'
+          : '#b98a5a';
+        spawnFeathers(effects, bird.position, featherColor);
         spawnHitMarker(effects, cross.x, cross.y);
         sfx.hit();
+      } else if (e.type === 'bomb') {
+        spawnFeathers(effects, e.bird.position, '#ff4444');
+        spawnHitMarker(effects, cross.x, cross.y);
+        sfx.fail();
       } else if (e.type === 'impact') {
         spawnImpact(effects, e.point);
         sfx.impact();
@@ -311,16 +362,18 @@ export function createGame({ canvas, ctx }) {
   // 初始：菜单
   showOverlay('menu', true);
   $('#menu-best').textContent = best;
+  refreshContinueBtn();
 
   // 按钮接线
   $('btn-start').addEventListener('click', start);
+  $('btn-continue').addEventListener('click', continueGame);
   $('btn-next').addEventListener('click', nextOrRetry);
   $('btn-play-again').addEventListener('click', restartAll);
   document.querySelectorAll('.btn-menu').forEach((b) => b.addEventListener('click', toMenu));
 
   return {
     resize, setCrosshair, setZoom, shoot, update, render,
-    start, nextOrRetry, restartAll, toMenu,
+    start, nextOrRetry, restartAll, toMenu, continueGame,
     getState: () => state,
     getScore: () => (world ? world.score.score : 0),
     getWorld: () => world,

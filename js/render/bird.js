@@ -24,6 +24,36 @@ const PALETTE = {
     wingLight: '#776f66',
     tail: '#4a463f',
   },
+  eagle: {
+    body: '#4a3520',
+    bodyLight: '#6b4e30',
+    head: '#e8e0d0',
+    headLight: '#fff5e8',
+    beak: '#f4c430',
+    wing: '#3a2818',
+    wingLight: '#5a4028',
+    tail: '#2a1c10',
+  },
+  goose: {
+    body: '#5a5a5a',
+    bodyLight: '#787878',
+    head: '#2a2a2a',
+    headLight: '#3d3d3d',
+    beak: '#e8a040',
+    wing: '#404040',
+    wingLight: '#5a5a5a',
+    tail: '#303030',
+  },
+  bomb: {
+    body: '#1a1a1a',
+    bodyLight: '#333333',
+    head: '#1a1a1a',
+    headLight: '#333333',
+    beak: '#ff3333',
+    wing: '#0d0d0d',
+    wingLight: '#262626',
+    tail: '#0a0a0a',
+  },
 };
 
 function mixTo(hex, fog, fogColor, light) {
@@ -52,7 +82,7 @@ export function renderBird(ctx, camera, bird, opts) {
   if (!P.visible || P.depth < 1) return;
 
   const type = bird.type;
-  const pal = PALETTE[type === 'duck' ? 'duck' : 'sparrow'] || PALETTE.sparrow;
+  const pal = PALETTE[bird.typeName] || PALETTE.duck;
 
   // 距离雾：越远越接近雾色
   const fogAmt = Math.min(0.95, fog * (P.depth / 320));
@@ -136,11 +166,34 @@ export function renderBird(ctx, camera, bird, opts) {
   ctx.fill();
 
   // 轻微亮色轮廓，提升在各种背景下的辨识度
-  ctx.strokeStyle = `rgba(255,255,255,${0.22 * (1 - fogAmt)})`;
-  ctx.lineWidth = 1.1;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, bodyW, bodyH, 0, 0, Math.PI * 2);
-  ctx.stroke();
+  const isBomb = bird.typeName === 'bomb';
+  if (isBomb) {
+    // 炸弹：红色闪烁轮廓 + 引线火花
+    const blink = 0.5 + 0.5 * Math.sin(time * 12);
+    ctx.strokeStyle = `rgba(255,${Math.round(60 * blink)},${Math.round(60 * blink)},${0.85 * (1 - fogAmt)})`;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, bodyW, bodyH, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    // 引线
+    ctx.strokeStyle = `rgba(200,200,200,${0.7 * (1 - fogAmt)})`;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(bodyW * 0.3, -bodyH * 0.8);
+    ctx.quadraticCurveTo(bodyW * 0.6, -bodyH * 1.5, bodyW * 0.4, -bodyH * 1.8);
+    ctx.stroke();
+    // 火花
+    ctx.fillStyle = `rgba(255,${Math.round(180 + 75 * blink)},0,${(0.8 + 0.2 * blink) * (1 - fogAmt)})`;
+    ctx.beginPath();
+    ctx.arc(bodyW * 0.4, -bodyH * 1.8, bodyH * 0.22 * (1 + 0.3 * blink), 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.strokeStyle = `rgba(255,255,255,${0.22 * (1 - fogAmt)})`;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, bodyW, bodyH, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
 
   ctx.restore();
 }

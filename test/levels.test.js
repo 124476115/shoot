@@ -57,9 +57,11 @@ test('BIRD_TYPES 有合理物理参数', () => {
   for (const t of Object.values(BIRD_TYPES)) {
     assert.ok(t.radius > 0, '半径>0');
     assert.ok(t.maxSpeed > 0, '最大速度>0');
-    assert.ok(t.baseScore > 0, '基础分>0');
+    if (!t.isBomb) assert.ok(t.baseScore > 0, '基础分>0（炸弹除外）');
   }
   assert.ok(BIRD_TYPES.duck.radius > BIRD_TYPES.sparrow.radius, '鸭子比麻雀大');
+  assert.ok(BIRD_TYPES.eagle.radius > BIRD_TYPES.duck.radius, '老鹰比鸭子大');
+  assert.ok(BIRD_TYPES.bomb.isBomb, '炸弹标记');
 });
 
 test('getLevel 越界处理', () => {

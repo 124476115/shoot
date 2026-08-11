@@ -43,6 +43,7 @@ export function createWorld({ levelIndex = 0, rng }) {
       phase: 0,
     });
     const bird = createBird({ type, path, wind: { x: 0, y: 0, z: 0 } });
+    bird.typeName = 'duck';
     bird.position = { x, y, z };
     bird.velocity = { x: vx, y: vy, z: vz };
     world.birds.push(bird);
@@ -81,11 +82,19 @@ export function pickBirdAtScreen(camera, birds, sx, sy) {
   return best;
 }
 
-// 应用命中：击落指定鸟并计分。
+// 应用命中：击落指定鸟并计分。炸弹扣分并重置连击。
 export function applyHit(world, bird) {
   if (!bird || !bird.alive) return 0;
   bird.alive = false;
   const dist = Math.hypot(bird.position.x, bird.position.y, bird.position.z);
+  if (bird.type.isBomb) {
+    // 炸弹：扣分、重置连击、不计入命中数
+    const penalty = bird.type.baseScore; // 负数
+    world.score.score = Math.max(0, world.score.score + penalty);
+    world.score.combo = 0;
+    world.events.push({ type: 'bomb', bird });
+    return penalty;
+  }
   const pts = world.recordHit({ base: bird.type.baseScore, distance: dist });
   world.events.push({ type: 'kill', bird });
   return pts;
@@ -115,17 +124,18 @@ function spawnBird(world) {
   const l = Math.hypot(dx, 1);
   const dir = { x: dx / l, y: 0, z: 1 / l };
   const speedMul = 0.9 + world.rng() * 0.25;
-  const curve = (world.rng() * 2 - 1) * 15;
+  const curve = (world.rng() * 2 - 1) * 5;
   const path = makePath({
     origin: { x: x0, y: y0, z: z0 },
     dir,
     speed: L.birdSpeed * speedMul,
-    bobAmp: T.bobAmp * (0.7 + world.rng() * 0.6),
-    bobFreq: T.bobFreq * (0.8 + world.rng() * 0.4),
+    bobAmp: T.bobAmp * (0.8 + world.rng() * 0.4),
+    bobFreq: T.bobFreq * (0.9 + world.rng() * 0.2),
     phase: world.rng() * Math.PI * 2,
     curve,
   });
   const bird = createBird({ type: T, path, wind: L.wind });
+  bird.typeName = typeName;
   bird.age = 0;
   world.birds.push(bird);
   return bird;

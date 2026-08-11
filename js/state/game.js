@@ -80,7 +80,7 @@ export function createGame({ canvas, ctx }) {
       $('#result-title').textContent = '🎯 过关！';
       $('#result-title').style.color = '#7dffa8';
       $('#result-stats').textContent = stats;
-      $('#result-next').textContent = '进入下一关 →';
+      $('#btn-next').textContent = '进入下一关 →';
       showOverlay('result', true);
       autoT = 2.5;
       autoAction = () => nextOrRetry();
@@ -95,7 +95,7 @@ export function createGame({ canvas, ctx }) {
     $('#result-title').style.color = '#ff8a7d';
     $('#result-stats').textContent =
       `得分 ${s.score} ｜ 命中率 ${Math.round(s.accuracy * 100)}% ｜ 已命中 ${s.hits}/${world.level.targetHits}`;
-    $('#result-next').textContent = '↻ 重试本关';
+    $('#btn-next').textContent = '↻ 重试本关';
     showOverlay('result', true);
     autoT = 3.0;
     autoAction = () => toMenu();

@@ -163,9 +163,9 @@ export const LEVELS = [
     spawnInterval: 0.9,
     ammo: 30,
     targetHits: 24,
-    wind: { x: 3, z: 5 },
-    fog: 0.4,
-    typeWeights: { duck: 0.35, sparrow: 0.65 },
+    wind: { x: 2, z: 3 },
+    fog: 0.35,
+    typeWeights: { duck: 0.55, sparrow: 0.45 },
     background: {
       id: 'canyon',
       skyTop: '#7a2f3a',
@@ -176,7 +176,7 @@ export const LEVELS = [
       moon: null,
       terrain: ['#b5573f', '#8a3d2e', '#5f2a20'],
     },
-    hint: '最终关：强风 + 高速 + 浓雾，打出你的最高纪录',
+    hint: '最终关：高速密集鸟群，稳住手感冲击最高纪录',
   },
 ];
 

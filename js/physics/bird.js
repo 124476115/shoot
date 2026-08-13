@@ -56,6 +56,15 @@ export function createBird({ type, path, wind }) {
     velocity: path.velocityAt(0),
     alive: true,
     age: 0,
+    // 被击落后下坠状态（由 sim 维护，见 state/sim.js updateFalling）
+    falling: false,
+    fallT: 0,
+    landed: false,
+    // 受惊状态（近距射击，由 sim 维护）：加速飞行、扇翅更急、横向跳飞
+    spooked: false,
+    spookT: 0,
+    jinkX: 0, jinkY: 0, jinkZ: 0, // 受惊侧移的累计偏移
+    jinkVX: 0, jinkVY: 0, jinkVZ: 0, // 受惊侧移速度（受惊瞬间爆发、指数衰减归零）
     update(dt, t) {
       // 位置直接取路径函数（消除 Euler 积分漂移）+ 风的线性漂移
       const pp = this.path.pointAt(t);

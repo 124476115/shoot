@@ -6,6 +6,8 @@ import {
   fireShot,
   applyHit,
   pickBirdAtScreen,
+  spookBirds,
+  isBirdVisible,
   isLevelCleared,
   nextLevel,
 } from '../js/state/sim.js';
@@ -34,6 +36,80 @@ test('即时命中：准星在鸟上即击落（无下坠、无需提前量）',
   assert.equal(world.score.hits, 1);
   assert.ok(world.events.some((e) => e.type === 'kill'), '应产生击落事件');
   assert.ok(!bird.alive, '鸟应被标记为已击落');
+});
+
+// ---- 特效 1：命中后向下坠 ----
+test('被击落的鸟向下坠：保留水平动量，落地后移除并产生 impact 事件', () => {
+  const world = makeWorld();
+  const bird = world.placeBird({ type: BIRD_TYPES.duck, x: 0, y: 20, z: -120, vx: 4 });
+  const x0 = bird.position.x;
+  applyHit(world, bird);
+  assert.ok(bird.falling, '击落后应进入下坠状态');
+
+  const dt = 1 / 240;
+  // 下坠初期：仍在世界对象中、高度下降、水平位置仍在推进
+  for (let i = 0; i < 60; i++) stepWorld(world, dt); // 0.25s
+  assert.ok(world.birds.includes(bird), '下坠过程中鸟应保留在世界中');
+  assert.ok(bird.position.y < 20, `高度应下降，实际 ${bird.position.y}`);
+  assert.ok(bird.position.x > x0, '应保留水平动量继续前进');
+  assert.equal(bird.landed, false, '尚未落地');
+
+  // 继续推进直到落地（t = sqrt(2*20/28) ≈ 1.2s）
+  let guard = 0;
+  while (!bird.landed && guard++ < 500) stepWorld(world, dt);
+  assert.ok(bird.landed, '鸟应最终落地');
+  assert.equal(bird.position.y, 0, '落地高度归零');
+  assert.ok(world.events.some((e) => e.type === 'impact'), '落地应产生 impact 事件');
+  assert.ok(!world.birds.includes(bird), '落地后鸟应被移除');
+});
+
+test('坠落中的鸟保持可见（isBirdVisible），落地后不再可见', () => {
+  const world = makeWorld();
+  const bird = world.placeBird({ type: BIRD_TYPES.duck, x: 0, y: 20, z: -120 });
+  assert.ok(isBirdVisible(bird), '活鸟应可见');
+  applyHit(world, bird);
+  assert.ok(!bird.alive, '被击落后 alive 为 false');
+  assert.ok(isBirdVisible(bird), '但坠落中的鸟仍应可见（渲染循环不可跳过它）');
+
+  const dt = 1 / 240;
+  let guard = 0;
+  while (!bird.landed && guard++ < 600) stepWorld(world, dt);
+  assert.equal(isBirdVisible(bird), false, '落地后应不再绘制');
+});
+
+// ---- 特效 2：近距射击受惊 ----
+test('近距射击惊吓：弹道射线旁的鸟受惊、远处鸟不受；产生 spook 事件并横向跳飞', () => {
+  const world = makeWorld();
+  // 两只鸟：一只距射线 ~5.4m（近），一只 ~40m（远）
+  const near = world.placeBird({ type: BIRD_TYPES.duck, x: 2, y: 5, z: -120, vx: 8 });
+  const far = world.placeBird({ type: BIRD_TYPES.duck, x: -40, y: 5, z: -120, vx: 8 });
+
+  // 弹道：从原点沿 +Z（经过 x≈0,y≈5 附近）
+  spookBirds(world, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }, 10);
+  assert.ok(near.spooked, '靠近弹道的鸟应受惊');
+  assert.ok(!far.spooked, '远离弹道的鸟不受影响');
+  assert.ok(world.events.some((e) => e.type === 'spook'), '受惊应产生 spook 事件（"!"提示）');
+  assert.ok(Math.abs(near.jinkVX) > 0, '受惊应获得横向跳飞速度');
+});
+
+test('受惊期间路径时间加速推进，时长结束后恢复常速', () => {
+  const world = makeWorld();
+  const near = world.placeBird({ type: BIRD_TYPES.duck, x: 2, y: 5, z: -120, vx: 8 });
+  const far = world.placeBird({ type: BIRD_TYPES.duck, x: -40, y: 5, z: -120, vx: 8 });
+  const nearX0 = near.position.x;
+  const farX0 = far.position.x;
+  spookBirds(world, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }, 10);
+
+  const dt = 1 / 240;
+  // 受惊期间（0.5s < 1.6s）：受惊鸟推进更快
+  for (let i = 0; i < 120; i++) stepWorld(world, dt);
+  assert.ok(near.spooked, '0.5s 后仍在受惊期');
+  assert.ok(near.position.x - nearX0 > far.position.x - farX0, '受惊鸟应推进更快');
+  assert.ok(near.age > far.age, '受惊鸟的"路径时间"推进更快');
+
+  // 受惊结束（累计 >2.5s）恢复常速
+  for (let i = 0; i < 480; i++) stepWorld(world, dt);
+  assert.equal(near.spooked, false, '受惊结束后恢复平静');
 });
 
 test('准星偏离鸟 -> 脱靶', () => {

@@ -7,6 +7,7 @@ export function createEffects() {
   return {
     particles: [], // 世界坐标粒子
     screenFx: [], // 屏幕坐标特效 {type, x, y, t, life, ...}
+    spookMarks: [], // 受惊"!"标记（钉在对应鸟上，随鸟移动）
     shake: 0,
   };
 }
@@ -38,6 +39,11 @@ export function updateEffects(effects, dt) {
     const f = effects.screenFx[i];
     f.t += dt;
     if (f.t >= f.life) effects.screenFx.splice(i, 1);
+  }
+  for (let i = effects.spookMarks.length - 1; i >= 0; i--) {
+    const m = effects.spookMarks[i];
+    m.t += dt;
+    if (m.t >= m.life) effects.spookMarks.splice(i, 1);
   }
   effects.shake *= Math.exp(-6 * dt);
   if (effects.shake < 0.001) effects.shake = 0;
@@ -96,6 +102,11 @@ export function spawnHitMarker(effects, x, y) {
   effects.screenFx.push({ type: 'hitmarker', x, y, t: 0, life: 0.22 });
 }
 
+// 受惊"!"标记：钉在对应鸟上，随鸟移动，短暂淡出
+export function spawnSpookMark(effects, bird) {
+  effects.spookMarks.push({ bird, t: 0, life: 0.8 });
+}
+
 // 得分飘字
 export function spawnPopup(effects, x, y, text, color = '#ffd75e') {
   effects.screenFx.push({ type: 'popup', x, y, text, color, t: 0, life: 0.9 });
@@ -129,6 +140,28 @@ export function renderParticles(ctx, camera, effects) {
     }
   }
   ctx.globalAlpha = 1;
+}
+
+// 受惊"!"标记渲染：投影对应鸟的实时位置，随深度缩放、跳动并淡出
+export function renderSpookMarks(ctx, camera, effects) {
+  for (const m of effects.spookMarks) {
+    if (!m.bird) continue;
+    const P = projectPoint(camera, m.bird.position.x, m.bird.position.y, m.bird.position.z);
+    if (!P.visible || P.depth < 1) continue;
+    const k = m.t / m.life;
+    const a = k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85;
+    const fs = Math.min(64, Math.max(14, 30 * P.scale));
+    const bob = Math.abs(Math.sin(m.t * 12)) * 6 * P.scale + 26 * P.scale;
+    ctx.globalAlpha = a;
+    ctx.font = `900 ${fs}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.lineWidth = Math.max(2, fs * 0.18);
+    ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+    ctx.strokeText('!', P.x, P.y - bob);
+    ctx.fillStyle = '#ffe14d';
+    ctx.fillText('!', P.x, P.y - bob);
+    ctx.globalAlpha = 1;
+  }
 }
 
 export function renderScreenFx(ctx, effects, w, h) {

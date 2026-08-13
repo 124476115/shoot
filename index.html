@@ -13,7 +13,7 @@
     <!-- HUD -->
     <div id="hud" class="hidden">
       <div id="hud-top-left">
-        <span class="chip" id="hud-level">1/6</span>
+        <span class="chip" id="hud-level">1/8</span>
       </div>
       <div id="hud-top-right">
         <span class="chip score"><i>得分</i><b id="hud-score">0</b></span>
@@ -31,13 +31,17 @@
     <div id="menu" class="overlay">
       <div class="panel">
         <h1>🦆 猎 鸭</h1>
-        <p class="sub">第一视角 · 真实弹道物理 · 六大自然关卡</p>
+        <p class="sub">第一视角 · 真实弹道物理 · 八大主题关卡</p>
         <div class="menu-stats">
           <span>历史最高 <b id="menu-best">0</b></span>
-          <span>6 关 · 每关目标递增</span>
+          <span>8 关 · 每关目标递增</span>
         </div>
         <button id="btn-start" class="btn primary">开始狩猎</button>
         <button id="btn-continue" class="btn primary" style="display:none"></button>
+        <div class="level-select">
+          <div class="level-select-title">直 接 选 关</div>
+          <div class="level-grid" id="level-grid"></div>
+        </div>
         <div class="hint-line">
           🖱 移动 = 瞄准 ｜ 左键 = 射击 ｜ 右键 / Shift = 放大瞄准镜<br/>
           子弹有重力下坠与空气阻力，请为飞鸟预留<b>提前量</b>并<b>抬高</b>枪口。

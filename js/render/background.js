@@ -43,6 +43,31 @@ function drawStars(ctx, w, h, seed, time) {
   ctx.restore();
 }
 
+// 可选云层：横向飘移的椭圆云带，位置/数量由关卡种子确定性生成
+function drawClouds(ctx, w, h, clouds, time, seed) {
+  if (!clouds || !clouds.length) return;
+  ctx.save();
+  for (const c of clouds) {
+    const cy = c.y * h;
+    const n = c.count || 6;
+    const span = w * 1.6;
+    for (let i = 0; i < n; i++) {
+      const ph = i * 1.618 + seed * 100;
+      const bx = (((i / n) * span + time * (c.speed || 10) + ph * 91) % span + span) % span - w * 0.3;
+      const bw = w * (0.14 + 0.07 * (Math.sin(ph * 3.1) * 0.5 + 0.5));
+      const bh = h * (0.018 + 0.01 * (Math.sin(ph * 5.7) * 0.5 + 0.5));
+      const by = cy + Math.sin(ph * 2.3) * h * 0.02;
+      ctx.globalAlpha = (c.alpha ?? 0.5) * (0.8 + 0.2 * Math.sin(ph * 4.1 + time * 2));
+      ctx.fillStyle = c.color;
+      ctx.beginPath();
+      ctx.ellipse(bx, by, bw / 2, bh, 0, 0, Math.PI * 2);
+      ctx.ellipse(bx + bw * 0.42, by - bh * 0.25, bw * 0.3, bh * 0.9, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
 function drawCelestial(ctx, w, h, body, time) {
   if (!body) return;
   const cx = body.x * w;
@@ -73,6 +98,7 @@ export function renderBackground(ctx, { width: w, height: h, bg, parallaxX = 0, 
   if (!bg.sun && bg.moon) drawStars(ctx, w, h, seed, time);
   drawCelestial(ctx, w, h, bg.sun, time);
   drawCelestial(ctx, w, h, bg.moon, time);
+  drawClouds(ctx, w, h, bg.clouds, time, seed);
 
   const horizon = h * 0.6;
   const px = parallaxX; // 视差：-1..1，近层移动更多

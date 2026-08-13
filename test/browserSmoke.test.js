@@ -3,12 +3,16 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { LEVELS } from '../js/core/levels.js';
 
 // ---- 最小 DOM / 环境 stub ----
 function makeEl(id) {
   return {
     id,
     textContent: '',
+    innerHTML: '',
+    children: [],
+    appendChild(c) { this.children.push(c); },
     style: {},
     classList: {
       _s: new Set(),
@@ -33,6 +37,7 @@ globalThis.document = {
     if (!elements.has(id)) elements.set(id, makeEl(id));
     return elements.get(id);
   },
+  createElement: () => makeEl('level-btn'),
   querySelectorAll: () => [],
 };
 
@@ -81,6 +86,11 @@ function tick(game, n, dt = 1 / 60) {
 test('冒烟：菜单 → 开始 → 出鸟 → 射击缩放渲染无异常', async () => {
   const game = await setup();
   assert.equal(game.getState(), 'menu');
+
+  // 菜单应生成 6 个选关按钮
+  const grid = elements.get('level-grid');
+  assert.ok(grid && grid.children.length === LEVELS.length, `选关按钮应 ${LEVELS.length} 个，实际 ${grid ? grid.children.length : 0}`);
+  assert.ok(grid.children[0].innerHTML.includes('晨曦草原'), '首个按钮含第一关名');
 
   game.start();
   assert.equal(game.getState(), 'playing');
@@ -133,7 +143,7 @@ test('冒烟：最后一关通关 → final 结算，返回菜单', async () => 
   const game = await setup();
   game.start();
   // 一路直接打到最后一关
-  for (let lv = 0; lv < 5; lv++) {
+  for (let lv = 0; lv < LEVELS.length - 1; lv++) {
     const w = game.getWorld();
     for (let i = 0; i < w.level.targetHits; i++) w.recordHit({ base: 100, distance: 60 });
     tick(game, 5);
@@ -142,9 +152,9 @@ test('冒烟：最后一关通关 → final 结算，返回菜单', async () => 
     tick(game, 5);
     assert.equal(game.getState(), 'playing');
   }
-  // 最后一关（索引 5）
+  // 最后一关（索引 LEVELS.length - 1）
   let w = game.getWorld();
-  assert.equal(w.levelIndex, 5);
+  assert.equal(w.levelIndex, LEVELS.length - 1);
   for (let i = 0; i < w.level.targetHits; i++) w.recordHit({ base: 100, distance: 60 });
   tick(game, 5);
   assert.equal(game.getState(), 'final', '应进入通关结算');

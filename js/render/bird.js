@@ -103,8 +103,18 @@ export function renderBird(ctx, camera, bird, opts) {
     bird.position.z + bird.velocity.z);
   let ang = vp.visible ? Math.atan2(vp.y - P.y, vp.x - P.x) : 0;
 
-  // 扑翼
-  const flap = Math.sin(time * type.bobFreq * 7 + bird.age * 9) * 0.9;
+  // 被击落后的鸟：整体翻滚下坠（下坠时间累积的旋转角 + 轻微左右晃动）
+  const falling = !!bird.falling;
+  if (falling) {
+    const ft = bird.fallT || 0;
+    ang += ft * 2.5 + Math.sin(ft * 11) * 0.6;
+  }
+
+  // 扑翼（被击落后停止扇动，改为半展翼随翻滚下坠；受惊时频率更高、幅度更大）
+  const spooked = !!bird.spooked;
+  const flapFreq = spooked ? type.bobFreq * 7 * 2.6 : type.bobFreq * 7;
+  const flapAmp = spooked ? 1.15 : 0.9;
+  const flap = falling ? 0.6 : Math.sin(time * flapFreq + bird.age * 9) * flapAmp;
 
   ctx.save();
   ctx.translate(P.x, P.y);

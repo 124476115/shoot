@@ -1,14 +1,15 @@
 // 浏览器端会话控制：状态机、输入、固定步长物理循环、事件→特效/音效接线、渲染调度、HUD。
 
-import { makeCamera } from '../core/camera.js';
+import { makeCamera, rayFromScreen } from '../core/camera.js';
 import { createRng } from '../core/rng.js';
 import { LEVELS } from '../core/levels.js';
-import { createWorld, stepWorld, fireShot, applyHit, pickBirdAtScreen, SIM_DT } from './sim.js';
+import { createWorld, stepWorld, fireShot, applyHit, pickBirdAtScreen, spookBirds, isBirdVisible, SIM_DT } from './sim.js';
 import { renderBackground } from '../render/background.js';
 import { renderBird } from '../render/bird.js';
 import {
   createEffects, updateEffects, spawnFeathers, spawnImpact, spawnMuzzle,
-  spawnHitMarker, spawnPopup, renderParticles, renderScreenFx, spawnTracer,
+  spawnHitMarker, spawnPopup, spawnSpookMark, renderParticles, renderScreenFx,
+  renderSpookMarks, spawnTracer,
 } from '../render/effects.js';
 import { drawCrosshair, drawScope } from '../render/scope.js';
 import { createSfx } from '../audio/sfx.js';
@@ -157,6 +158,11 @@ export function createGame({ canvas, ctx }) {
     sfx.click();
     beginLevel(0);
   }
+  function selectLevel(i) {
+    sfx.unlock();
+    sfx.click();
+    beginLevel(i);
+  }
   function nextOrRetry() {
     sfx.click();
     if (state === 'cleared') beginLevel(levelIndex + 1);
@@ -195,6 +201,8 @@ export function createGame({ canvas, ctx }) {
     // 即时命中：准星落在鸟的屏幕投影上即击落，无下坠、无提前量
     const bird = pickBirdAtScreen(camera, world.birds, cross.x, cross.y);
     if (bird) applyHit(world, bird);
+    // 近距射击惊吓：子弹沿准星方向擦肩而过，惊动弹道射线旁的鸟（加速 + 急促扇翅 + 跳飞）
+    spookBirds(world, { x: 0, y: 0, z: 0 }, rayFromScreen(camera, cross.x, cross.y));
     sfx.shot();
     gunRecoil = 1;
     effects.shake = 0.55;
@@ -226,10 +234,15 @@ export function createGame({ canvas, ctx }) {
         spawnFeathers(effects, bird.position, featherColor);
         spawnHitMarker(effects, cross.x, cross.y);
         sfx.hit();
+        sfx.fall(); // 击落后鸟向下坠的哨声（落地音效由后续 impact 事件触发）
       } else if (e.type === 'bomb') {
         spawnFeathers(effects, e.bird.position, '#ff4444');
         spawnHitMarker(effects, cross.x, cross.y);
         sfx.fail();
+        sfx.fall();
+      } else if (e.type === 'spook') {
+        spawnSpookMark(effects, e.bird);
+        sfx.squawk();
       } else if (e.type === 'impact') {
         spawnImpact(effects, e.point);
         sfx.impact();
@@ -331,7 +344,8 @@ export function createGame({ canvas, ctx }) {
 
     if (world) {
       for (const bird of world.birds) {
-        if (!bird.alive) continue;
+        // 被击落但仍在坠落的鸟也要绘制（isBirdVisible），直到落地才消失
+        if (!isBirdVisible(bird)) continue;
         renderBird(ctx, camera, bird, {
           fog: world.level.fog,
           fogColor: world.level.background.fog,
@@ -340,6 +354,7 @@ export function createGame({ canvas, ctx }) {
         });
       }
       renderParticles(ctx, camera, effects);
+      renderSpookMarks(ctx, camera, effects);
     }
 
     ctx.restore();
@@ -371,9 +386,25 @@ export function createGame({ canvas, ctx }) {
   $('btn-play-again').addEventListener('click', restartAll);
   document.querySelectorAll('.btn-menu').forEach((b) => b.addEventListener('click', toMenu));
 
+  // 直接选关：由 LEVELS 生成关卡按钮
+  const grid = $('level-grid');
+  if (grid) {
+    LEVELS.forEach((L, i) => {
+      const b = document.createElement('button');
+      b.className = 'level-btn';
+      b.title = L.hint;
+      b.innerHTML =
+        `<span class="level-num">${String(i + 1).padStart(2, '0')}</span>` +
+        `<span class="level-name">${L.name}</span>` +
+        `<span class="level-meta">命中×${L.targetHits} · 弹${L.ammo}</span>`;
+      b.addEventListener('click', () => selectLevel(i));
+      grid.appendChild(b);
+    });
+  }
+
   return {
     resize, setCrosshair, setZoom, shoot, update, render,
-    start, nextOrRetry, restartAll, toMenu, continueGame,
+    start, selectLevel, nextOrRetry, restartAll, toMenu, continueGame,
     getState: () => state,
     getScore: () => (world ? world.score.score : 0),
     getWorld: () => world,

@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LEVELS, BIRD_TYPES, getLevel } from '../js/core/levels.js';
 
-test('共有 6 个关卡', () => {
-  assert.equal(LEVELS.length, 6);
+test('共有 8 个关卡', () => {
+  assert.equal(LEVELS.length, 8);
 });
 
 test('每关都有完整配置字段', () => {

@@ -2,12 +2,16 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { LEVELS } from '../js/core/levels.js';
 
 // ---- 最小 DOM / 环境 stub（复用 browserSmoke 模式）----
 function makeEl(id) {
   return {
     id,
     textContent: '',
+    innerHTML: '',
+    children: [],
+    appendChild(c) { this.children.push(c); },
     style: {},
     classList: {
       _s: new Set(),
@@ -32,6 +36,7 @@ globalThis.document = {
     if (!elements.has(id)) elements.set(id, makeEl(id));
     return elements.get(id);
   },
+  createElement: () => makeEl('level-btn'),
   querySelectorAll: () => [],
 };
 
@@ -135,7 +140,7 @@ test('最终关通关后自动返回主菜单（4.0 秒倒计时）', async () =
   game.start();
 
   // 一路打到最后一关
-  for (let lv = 0; lv < 5; lv++) {
+  for (let lv = 0; lv < LEVELS.length - 1; lv++) {
     const w = game.getWorld();
     for (let i = 0; i < w.level.targetHits; i++) w.recordHit({ base: 100, distance: 60 });
     tick(game, 5);
@@ -145,9 +150,9 @@ test('最终关通关后自动返回主菜单（4.0 秒倒计时）', async () =
     assert.equal(game.getState(), 'playing', `第 ${lv + 1} 关后应自动进入下一关`);
   }
 
-  // 最后一关（索引 5）
+  // 最后一关（索引 LEVELS.length - 1）
   const w = game.getWorld();
-  assert.equal(w.levelIndex, 5, '应在最终关');
+  assert.equal(w.levelIndex, LEVELS.length - 1, '应在最终关');
   for (let i = 0; i < w.level.targetHits; i++) w.recordHit({ base: 100, distance: 60 });
   tick(game, 5);
   assert.equal(game.getState(), 'final', '应进入通关结算');

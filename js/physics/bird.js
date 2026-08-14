@@ -60,6 +60,7 @@ export function createBird({ type, path, wind }) {
     falling: false,
     fallT: 0,
     landed: false,
+    impacted: false, // 是否已触发接近地面的 impact 爆炸特效（只触发一次）
     // 受惊状态（近距射击，由 sim 维护）：加速飞行、扇翅更急、横向跳飞
     spooked: false,
     spookT: 0,

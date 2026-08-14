@@ -9,6 +9,9 @@ import { projectPoint } from '../core/camera.js';
 
 export const SIM_DT = 1 / 240; // 固定物理步长
 export const BIRD_FALL_G = 28; // 被击落后下坠的重力加速度 (m/s²)
+export const BIRD_IMPACT_HEIGHT = 8; // 坠落到距地面多近时触发爆炸/落地特效 (m)
+// 说明：鸟在接近地面时下坠速度约 25~33 m/s，阈值太小（如 3m）只比落地提前约 0.1s，
+// 肉眼难辨；8m 可让爆炸尘土在触地前约 0.3s 显现，观感清晰仍属"接近地面"。
 export const SPOOK_RADIUS = 10; // 近距射击（弹道射线旁）的惊吓半径 (m)
 export const SPOOK_DURATION = 1.6; // 惊吓持续时间 (s)
 export const SPOOK_SPEED = 1.8; // 惊吓期间速度倍率
@@ -187,7 +190,8 @@ function spawnBird(world) {
 }
 
 // 被击落的鸟：保留击落瞬间的 x/z 动量，y 受重力下坠；
-// 落地瞬间产生 impact 事件（渲染层据此播尘土与落地音效），随后从世界中移除。
+// 接近地面（y ≤ BIRD_IMPACT_HEIGHT）时先触发一次 impact 事件（爆炸尘土+闷响，
+// 位置略高于地面），随后继续坠落至 y≤0 落地并从世界中移除。
 function updateFalling(b, dt, world) {
   if (b.landed || !b.falling) return;
   b.fallT += dt;
@@ -195,13 +199,16 @@ function updateFalling(b, dt, world) {
   b.position.x += b.velocity.x * dt;
   b.position.y += b.velocity.y * dt;
   b.position.z += b.velocity.z * dt;
+  if (!b.impacted && b.position.y <= BIRD_IMPACT_HEIGHT) {
+    b.impacted = true;
+    world.events.push({
+      type: 'impact',
+      point: { x: b.position.x, y: b.position.y, z: b.position.z },
+    });
+  }
   if (b.position.y <= 0) {
     b.position.y = 0;
     b.landed = true;
-    world.events.push({
-      type: 'impact',
-      point: { x: b.position.x, y: 0, z: b.position.z },
-    });
   }
 }
 

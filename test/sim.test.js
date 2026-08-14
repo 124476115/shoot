@@ -8,6 +8,7 @@ import {
   pickBirdAtScreen,
   spookBirds,
   isBirdVisible,
+  BIRD_IMPACT_HEIGHT,
   isLevelCleared,
   nextLevel,
 } from '../js/state/sim.js';
@@ -54,12 +55,20 @@ test('被击落的鸟向下坠：保留水平动量，落地后移除并产生 i
   assert.ok(bird.position.x > x0, '应保留水平动量继续前进');
   assert.equal(bird.landed, false, '尚未落地');
 
-  // 继续推进直到落地（t = sqrt(2*20/28) ≈ 1.2s）
+  // 继续推进：接近地面（y ≤ BIRD_IMPACT_HEIGHT）时先触发 impact，尚未落地
   let guard = 0;
+  while (!bird.impacted && guard++ < 500) stepWorld(world, dt);
+  const impactEvt = world.events.find((e) => e.type === 'impact');
+  assert.ok(impactEvt, '接近地面时应产生 impact 事件');
+  assert.ok(bird.position.y <= BIRD_IMPACT_HEIGHT, '触发时高度应已进入近地阈值');
+  assert.ok(impactEvt.point.y > 0, 'impact 位置应略高于地面');
+  assert.ok(!bird.landed, '触发 impact 时尚未落地');
+  assert.ok(world.birds.includes(bird), '触发 impact 后鸟仍在坠落中');
+
+  // 继续推进直到落地（t = sqrt(2*20/28) ≈ 1.2s）
   while (!bird.landed && guard++ < 500) stepWorld(world, dt);
   assert.ok(bird.landed, '鸟应最终落地');
   assert.equal(bird.position.y, 0, '落地高度归零');
-  assert.ok(world.events.some((e) => e.type === 'impact'), '落地应产生 impact 事件');
   assert.ok(!world.birds.includes(bird), '落地后鸟应被移除');
 });
 

@@ -1,6 +1,13 @@
 // 分层背景渲染：天空渐变、日月与光晕、星空、三层视差地形、大气雾。
 // 每关由 levels.js 的 background 配置驱动。
 
+// 世界地面 y=0 在屏幕上的投影线：相机位于原点平视 −Z，y=0 恒投影到 h/2。
+// 背景地平线（地形顶线）必须取此值，鸟落到 y=0 时才正好压着画面地面线；
+// 否则下坠的鸟会在可见地面上方"空中爆炸"，观感不像触地。
+export function groundLineY(h) {
+  return h * 0.5;
+}
+
 // 确定性山脊线：多层正弦叠加（相位由关卡种子决定），平滑且每关不同
 function ridge(x, seed, amp, freq) {
   const u = x * freq;
@@ -100,7 +107,7 @@ export function renderBackground(ctx, { width: w, height: h, bg, parallaxX = 0, 
   drawCelestial(ctx, w, h, bg.moon, time);
   drawClouds(ctx, w, h, bg.clouds, time, seed);
 
-  const horizon = h * 0.6;
+  const horizon = groundLineY(h);
   const px = parallaxX; // 视差：-1..1，近层移动更多
 
   // 三层地形（远→近）
